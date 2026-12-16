@@ -1,0 +1,38 @@
+---
+name: "SSDLC: Generate SBOM"
+
+# Generates a Software Bill of Materials when a release is published, and on
+# pushes to release branches, so tagged and branch-based release flows are
+# both covered.
+#
+# Caveat worth knowing before you rely on the release trigger: a release
+# created by another workflow using the default GITHUB_TOKEN does NOT fire
+# `release: published`, because events caused by GITHUB_TOKEN do not start
+# other workflows. If this repository cuts its releases from CI rather than
+# by hand, switch the trigger to the push/workflow_dispatch form in
+# references/template-notes.md, or call this workflow from the job that
+# creates the release.
+on:
+  release:
+    types: [published]
+  push:
+    branches:
+      - "release/**"
+  workflow_dispatch:
+
+# No permissions by default; the job below grants only what it needs.
+permissions: {}
+
+concurrency:
+  group: sbom-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  sbom:
+    name: Generate SBOM
+    permissions:
+      contents: write # submit the SBOM to the dependency graph / release
+      actions: read # let the reusable workflow upload the SBOM artifact
+    uses: mozilla/ssdlc-actions/.github/workflows/ssdlc-sbom.yml@6b054c77d84f18fe235251d4cbf00342eb215af0 # v1.7
+    with:
+      sbom_name: ${{ github.event.release.tag_name || github.sha }}
